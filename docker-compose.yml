@@ -1,0 +1,48 @@
+# Run everything with:   docker compose up --build
+# Add the smee relay for local webhook testing:   docker compose --profile dev up --build
+services:
+  server:
+    build: ./backend
+    command: ["node", "dist/server.js"]
+    env_file: ./backend/.env
+    environment:
+      # Inside the container the key lives at this fixed path (see volumes below).
+      PRIVATE_KEY_PATH: /app/private-key.pem
+    volumes:
+      - ./backend/private-key.pem:/app/private-key.pem:ro
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  worker:
+    build: ./backend
+    command: ["node", "dist/worker.js"]
+    env_file: ./backend/.env
+    environment:
+      PRIVATE_KEY_PATH: /app/private-key.pem
+    volumes:
+      - ./backend/private-key.pem:/app/private-key.pem:ro
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  # Local development only: forwards GitHub webhooks from smee.io to the server.
+  smee:
+    image: node:20-alpine
+    profiles: ["dev"]
+    command: ["npx", "--yes", "smee-client", "--url", "${SMEE_URL}", "--target", "http://server:3000/webhook"]
+    depends_on:
+      - server

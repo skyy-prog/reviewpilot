@@ -1,0 +1,15 @@
+# Optional: local Postgres if you don't want Neon/Supabase.
+# Then use: DATABASE_URL=postgresql://reviewpilot:change_me@localhost:5432/reviewpilot
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: reviewpilot
+      POSTGRES_PASSWORD: change_me
+      POSTGRES_DB: reviewpilot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
