@@ -1,0 +1,56 @@
+# Production stack for the Azure VM. Uses images built by GitHub Actions (CI),
+# so the small VM never has to build anything.
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml up -d
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - server
+      - frontend
+    restart: unless-stopped
+
+  server:
+    image: ghcr.io/skyy-prog/reviewpilot-backend:latest
+    command: ["node", "dist/server.js"]
+    env_file: ./backend/.env
+    environment:
+      PRIVATE_KEY_PATH: /app/private-key.pem
+      COOKIE_SECURE: "true"
+    volumes:
+      - ./backend/private-key.pem:/app/private-key.pem:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  worker:
+    image: ghcr.io/skyy-prog/reviewpilot-backend:latest
+    command: ["node", "dist/worker.js"]
+    env_file: ./backend/.env
+    environment:
+      PRIVATE_KEY_PATH: /app/private-key.pem
+    volumes:
+      - ./backend/private-key.pem:/app/private-key.pem:ro
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  frontend:
+    image: ghcr.io/skyy-prog/reviewpilot-frontend:latest
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

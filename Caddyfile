@@ -1,0 +1,15 @@
+# Caddy is the public front door: it gets a free HTTPS certificate automatically
+# for the domain in DOMAIN (set in the .env file next to this file on the VM).
+{$DOMAIN} {
+	encode gzip
+
+	# GitHub webhooks go straight to the Node server.
+	handle /webhook {
+		reverse_proxy server:3000
+	}
+
+	# Everything else (dashboard + /api) goes to the frontend container.
+	handle {
+		reverse_proxy frontend:80
+	}
+}
