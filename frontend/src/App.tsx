@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  UnauthorizedError,
+  checkSession,
+  login,
+  logout,
   getReview,
   getReviews,
   getStats,
@@ -171,7 +175,7 @@ function ReviewPanel({ id, onClose, onVoted }: { id: number; onClose: () => void
   );
 }
 
-export default function App() {
+function Dashboard({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -184,9 +188,13 @@ export default function App() {
       setReviews(r);
       setError('');
     } catch (e) {
+      if (e instanceof UnauthorizedError) {
+        onLoggedOut();
+        return;
+      }
       setError((e as Error).message);
     }
-  }, []);
+  }, [onLoggedOut]);
 
   useEffect(() => {
     void load();
@@ -200,9 +208,19 @@ export default function App() {
   return (
     <div className={selected ? 'layout with-panel' : 'layout'}>
       <main>
-        <header>
-          <h1>ReviewPilot</h1>
-          <p className="muted">Automated pull request reviews</p>
+        <header className="top">
+          <div>
+            <h1>ReviewPilot</h1>
+            <p className="muted">Automated pull request reviews</p>
+          </div>
+          <button
+            className="close"
+            onClick={() => {
+              void logout().then(onLoggedOut);
+            }}
+          >
+            Log out
+          </button>
         </header>
 
         {error && (
@@ -267,4 +285,61 @@ export default function App() {
       {selected && <ReviewPanel id={selected} onClose={() => setSelected(null)} onVoted={() => void load()} />}
     </div>
   );
+}
+
+function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await login(password);
+      onSuccess();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="login-wrap">
+      <form className="card login" onSubmit={(e) => void submit(e)}>
+        <h1>ReviewPilot</h1>
+        <p className="muted">Enter the dashboard password.</p>
+        <input
+          type="password"
+          autoFocus
+          placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {error && <p className="error">{error}</p>}
+        <button type="submit" disabled={busy || !password}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+export default function App() {
+  // null = still checking, false = show login, true = show dashboard
+  const [authed, setAuthed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    checkSession()
+      .then(setAuthed)
+      .catch(() => setAuthed(false));
+  }, []);
+
+  const loggedOut = useCallback(() => setAuthed(false), []);
+
+  if (authed === null) return null;
+  if (!authed) return <LoginScreen onSuccess={() => setAuthed(true)} />;
+  return <Dashboard onLoggedOut={loggedOut} />;
 }

@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { db } from './db.js';
 
 // Read-only dashboard API, plus the 👍/👎 feedback endpoint.
-// NOTE: no authentication yet. Fine for local use; add login before exposing publicly.
+// Protected by requireAuth (see server.ts): every route here needs a valid login cookie.
 export const api = Router();
 
 type Handler = (req: Request, res: Response) => Promise<void>;

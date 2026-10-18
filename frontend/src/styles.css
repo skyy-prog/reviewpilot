@@ -100,3 +100,10 @@ td { padding: 10px 8px; border-bottom: 1px solid var(--border); }
   .layout.with-panel { grid-template-columns: 1fr; }
   .panel { height: auto; position: static; border-left: none; border-top: 1px solid var(--border); }
 }
+
+header.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.login { width: 100%; max-width: 340px; margin: 0; }
+.login input { width: 100%; padding: 10px 12px; margin: 8px 0; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 15px; }
+.login button { width: 100%; padding: 10px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+.login button:disabled { opacity: 0.5; cursor: default; }

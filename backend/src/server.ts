@@ -2,18 +2,36 @@ import crypto from 'crypto';
 import express from 'express';
 import { config, requireEnv } from './config.js';
 import { api } from './api.js';
-requireEnv('WEBHOOK_SECRET', 'DATABASE_URL');
+import { authRouter, requireAuth } from './auth.js';
+
+requireEnv('WEBHOOK_SECRET', 'DATABASE_URL', 'DASHBOARD_PASSWORD', 'SESSION_SECRET');
+if (config.sessionSecret.length < 32) {
+  console.error('SESSION_SECRET must be at least 32 characters. Generate one with:');
+  console.error("  node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"");
+  process.exit(1);
+}
 const { db } = await import('./db.js');
 
 const app = express();
-// Dashboard API (JSON). The webhook route below uses its own raw-body parser.
-app.use('/api', express.json(), api);
+
+// Behind nginx / a tunnel, trust one proxy hop so req.ip and req.secure are correct.
+app.set('trust proxy', 1);
+
+// Dashboard API (JSON). Login routes are public; everything after requireAuth needs a session.
+// The webhook route below is separate: it uses its own raw-body parser and signature check.
+app.use('/api', express.json(), authRouter, requireAuth, api);
+
 app.get('/health', (_req, res) => {
   res.json({ ok: true });
 });
 
 // IMPORTANT: raw body is needed to verify GitHub's HMAC signature.
 app.post('/webhook', express.raw({ type: 'application/json', limit: '5mb' }), async (req, res) => {
+  // If the request wasn't JSON, express.raw leaves body as {} instead of a Buffer.
+  if (!Buffer.isBuffer(req.body)) {
+    res.status(400).send('Expected application/json');
+    return;
+  }
   const signature = req.get('x-hub-signature-256') || '';
   const expected =
     'sha256=' + crypto.createHmac('sha256', config.webhookSecret).update(req.body).digest('hex');

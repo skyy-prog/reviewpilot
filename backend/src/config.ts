@@ -17,9 +17,13 @@ export const config = {
   },
   databaseUrl: process.env.DATABASE_URL as string,
   geminiKey: process.env.GEMINI_API_KEY as string,
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
   maxFiles: Number(process.env.MAX_FILES || 30),
   maxFindings: Number(process.env.MAX_FINDINGS || 10),
+  dashboardPassword: process.env.DASHBOARD_PASSWORD as string,
+  sessionSecret: process.env.SESSION_SECRET as string,
+  // Set COOKIE_SECURE=true when the dashboard is served over HTTPS.
+  cookieSecure: process.env.COOKIE_SECURE === 'true',
   telegramToken: process.env.TELEGRAM_BOT_TOKEN,
   telegramChatId: process.env.TELEGRAM_CHAT_ID,
 };
